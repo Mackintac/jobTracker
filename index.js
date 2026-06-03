@@ -11,6 +11,9 @@ const ROOT = dirname(fileURLToPath(import.meta.url));
 const COMPANIES_PATH = join(ROOT, "companies.json");
 const SNAPSHOT_PATH = join(ROOT, "snapshot.json");
 const REPORT_PATH = join(ROOT, "report.json");
+// A copy lives next to the UI so `fetch('./report.json')` works when the page
+// is opened directly via file:// (browsers block parent-directory fetches).
+const UI_REPORT_PATH = join(ROOT, "ui", "report.json");
 
 // --- tiny ANSI helpers (no dependency) -------------------------------------
 const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
@@ -137,7 +140,11 @@ async function main() {
   printResult(result);
 
   const report = buildReport(result);
-  await writeFile(REPORT_PATH, JSON.stringify(report, null, 2));
+  const reportJson = JSON.stringify(report, null, 2);
+  await Promise.all([
+    writeFile(REPORT_PATH, reportJson),
+    writeFile(UI_REPORT_PATH, reportJson),
+  ]);
   console.log(dim(`\nReport written to report.json — open ui/index.html to browse.`));
 
   const hasChanges = result.summary.new > 0 || result.summary.removed > 0;

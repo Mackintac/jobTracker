@@ -1,5 +1,6 @@
 node_modules/
 snapshot.json
 report.json
+ui/report.json
 *.log
 .DS_Store

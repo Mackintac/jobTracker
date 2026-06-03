@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>job-tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c2230;
+    --border: #2a313c;
+    --text: #c9d1d9;
+    --muted: #768390;
+    --faint: #4b525c;
+    --accent: #3fb950;        /* green — NEW listings */
+    --accent-dim: rgba(63, 185, 80, 0.12);
+    --removed: #6e3b3b;
+    --chip: #21262d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Inter", system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+  a { color: inherit; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 24px 20px 64px; }
+
+  /* Header */
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 16px; }
+  header h1 { font-family: "JetBrains Mono", monospace; font-size: 18px; font-weight: 700; margin: 0; letter-spacing: -0.5px; }
+  header h1 .dot { color: var(--accent); }
+  header .updated { color: var(--muted); font-size: 12px; }
+
+  /* Summary bar */
+  .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 20px 0; }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+  .stat .num { font-family: "JetBrains Mono", monospace; font-size: 24px; font-weight: 700; }
+  .stat .lbl { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; margin-top: 2px; }
+  .stat.new .num { color: var(--accent); }
+  .stat.removed .num { color: #f85149; }
+
+  /* Filter bar */
+  .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 22px; }
+  .search { flex: 1 1 240px; min-width: 200px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; color: var(--text); font-family: "JetBrains Mono", monospace; font-size: 13px; }
+  .search::placeholder { color: var(--faint); }
+  .search:focus { outline: none; border-color: var(--accent); }
+  .atsbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .atsbtn { background: var(--chip); border: 1px solid var(--border); color: var(--muted); border-radius: 6px; padding: 7px 12px; font-size: 12px; cursor: pointer; font-family: "JetBrains Mono", monospace; }
+  .atsbtn:hover { color: var(--text); border-color: var(--faint); }
+  .atsbtn.active { background: var(--panel-2); color: var(--text); border-color: var(--accent); }
+
+  /* Grid */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
+  .card.hidden { display: none; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .card-head .name { font-weight: 600; font-size: 15px; }
+  .card-head .meta { display: flex; align-items: center; gap: 8px; }
+  .badge { font-family: "JetBrains Mono", monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; padding: 2px 7px; border-radius: 4px; border: 1px solid var(--border); color: var(--muted); }
+  .badge.greenhouse { color: #58a6ff; border-color: #1f4d7a; }
+  .badge.lever { color: #d2a8ff; border-color: #5a3a7a; }
+  .badge.ashby { color: #f0883e; border-color: #7a4a1f; }
+  .badge.workday { color: #56d4dd; border-color: #1f6a70; }
+  .count { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--muted); }
+
+  .rows { overflow-y: auto; max-height: 420px; }
+  .rows::-webkit-scrollbar { width: 8px; }
+  .rows::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .row { padding: 9px 16px; border-bottom: 1px solid rgba(42,49,60,0.5); display: block; }
+  .row:last-child { border-bottom: none; }
+  .row.hidden { display: none; }
+  .row.new { background: var(--accent-dim); border-left: 2px solid var(--accent); }
+  .row.removed { opacity: 0.55; }
+  .row .title { font-family: "JetBrains Mono", monospace; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .row.removed .title { text-decoration: line-through; color: var(--muted); }
+  .row .sub { color: var(--muted); font-size: 11px; margin-top: 2px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .row .sub .sep { color: var(--faint); }
+  .newtag { font-family: "JetBrains Mono", monospace; font-size: 9px; font-weight: 700; background: var(--accent); color: #06210d; padding: 1px 5px; border-radius: 3px; letter-spacing: 0.5px; }
+
+  .empty-card { padding: 22px 16px; color: var(--faint); font-size: 12px; text-align: center; font-style: italic; }
+  .card-error { padding: 14px 16px; color: #d29922; font-size: 12px; font-family: "JetBrains Mono", monospace; word-break: break-word; }
+
+  /* Page states */
+  .state { text-align: center; padding: 80px 20px; color: var(--muted); }
+  .state code { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; font-family: "JetBrains Mono", monospace; color: var(--text); }
+  .state.error { color: #f85149; }
+  .hidden { display: none; }
+
+  @media (max-width: 680px) { .summary { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>job<span class="dot">·</span>tracker</h1>
+    <div class="updated" id="updated"></div>
+  </header>
+
+  <div id="loading" class="state">Loading report.json…</div>
+  <div id="error" class="state error hidden">
+    Could not load <code>report.json</code>.<br /><br />
+    Run the tracker first to generate it: <code>node index.js</code>
+  </div>
+
+  <div id="app" class="hidden">
+    <section class="summary">
+      <div class="stat"><div class="num" id="s-companies">0</div><div class="lbl">Companies</div></div>
+      <div class="stat"><div class="num" id="s-listings">0</div><div class="lbl">Active listings</div></div>
+      <div class="stat new"><div class="num" id="s-new">0</div><div class="lbl">New this run</div></div>
+      <div class="stat removed"><div class="num" id="s-removed">0</div><div class="lbl">Removed this run</div></div>
+    </section>
+
+    <section class="filters">
+      <input id="search" class="search" type="search" placeholder="filter by job title…" autocomplete="off" />
+      <div class="atsbtns" id="atsbtns"></div>
+    </section>
+
+    <section class="grid" id="grid"></section>
+  </div>
+</div>
+
+<script>
+  const ATS_TYPES = ["all", "greenhouse", "lever", "ashby", "workday"];
+  let DATA = null;
+  let activeAts = "all";
+  let query = "";
+
+  async function load() {
+    try {
+      const res = await fetch("./report.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      DATA = await res.json();
+    } catch (e) {
+      document.getElementById("loading").classList.add("hidden");
+      document.getElementById("error").classList.remove("hidden");
+      return;
+    }
+    render();
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+    );
+  }
+
+  function render() {
+    document.getElementById("loading").classList.add("hidden");
+    document.getElementById("app").classList.remove("hidden");
+
+    // Header timestamp
+    const when = DATA.generatedAt ? new Date(DATA.generatedAt) : null;
+    document.getElementById("updated").textContent =
+      when ? "Last updated: " + when.toLocaleString() : "";
+
+    // Summary
+    const totalListings = DATA.companies.reduce((n, c) => n + (c.totalListings || 0), 0);
+    document.getElementById("s-companies").textContent = DATA.summary?.companies ?? DATA.companies.length;
+    document.getElementById("s-listings").textContent = totalListings;
+    document.getElementById("s-new").textContent = DATA.summary?.new ?? 0;
+    document.getElementById("s-removed").textContent = DATA.summary?.removed ?? 0;
+
+    // ATS filter buttons (only types that exist, plus All)
+    const present = new Set(DATA.companies.map((c) => (c.ats || "").toLowerCase()));
+    const btns = document.getElementById("atsbtns");
+    btns.innerHTML = "";
+    ATS_TYPES.filter((t) => t === "all" || present.has(t)).forEach((t) => {
+      const b = document.createElement("button");
+      b.className = "atsbtn" + (t === activeAts ? " active" : "");
+      b.textContent = t === "all" ? "All" : t[0].toUpperCase() + t.slice(1);
+      b.onclick = () => {
+        activeAts = t;
+        document.querySelectorAll(".atsbtn").forEach((x) => x.classList.remove("active"));
+        b.classList.add("active");
+        applyFilters();
+      };
+      btns.appendChild(b);
+    });
+
+    document.getElementById("grid").innerHTML = DATA.companies.map(cardHtml).join("");
+
+    const search = document.getElementById("search");
+    search.oninput = () => { query = search.value.trim().toLowerCase(); applyFilters(); };
+    applyFilters();
+  }
+
+  function jobRow(job, isNew, isRemoved) {
+    const cls = isNew ? " new" : isRemoved ? " removed" : "";
+    const tag = isNew ? '<span class="newtag">NEW</span>' : "";
+    const sub = [job.location, job.department].filter(Boolean).map(esc);
+    const subHtml = sub.length
+      ? '<div class="sub">' + sub.join('<span class="sep">·</span>') + "</div>"
+      : "";
+    const title = job.url
+      ? '<a href="' + esc(job.url) + '" target="_blank" rel="noopener">' + esc(job.title) + "</a>"
+      : esc(job.title);
+    return (
+      '<div class="row' + cls + '" data-title="' + esc((job.title || "").toLowerCase()) + '">' +
+      '<div class="title">' + title + tag + "</div>" + subHtml + "</div>"
+    );
+  }
+
+  function cardHtml(c) {
+    const ats = (c.ats || "").toLowerCase();
+    const head =
+      '<div class="card-head"><span class="name">' + esc(c.name) + "</span>" +
+      '<span class="meta"><span class="badge ' + ats + '">' + esc(c.ats) + "</span>" +
+      '<span class="count">' + (c.totalListings || 0) + "</span></span></div>";
+
+    if (c.error) {
+      return '<div class="card" data-ats="' + ats + '" data-name="' + esc(c.name) + '">' + head +
+        '<div class="card-error">⚠ ' + esc(c.error) + "</div></div>";
+    }
+
+    const newIds = new Set((c.new || []).map((j) => j.id));
+    // Active listings (new ones flagged), then removed listings appended.
+    const activeRows = (c.all || []).map((j) => jobRow(j, newIds.has(j.id), false)).join("");
+    const removedRows = (c.removed || []).map((j) => jobRow(j, false, true)).join("");
+
+    const body =
+      (c.all && c.all.length) || (c.removed && c.removed.length)
+        ? '<div class="rows">' + activeRows + removedRows + "</div>"
+        : '<div class="empty-card">No software listings found.</div>';
+
+    return '<div class="card" data-ats="' + ats + '" data-name="' + esc(c.name) + '">' + head + body + "</div>";
+  }
+
+  function applyFilters() {
+    document.querySelectorAll(".card").forEach((card) => {
+      const atsOk = activeAts === "all" || card.dataset.ats === activeAts;
+      if (!atsOk) { card.classList.add("hidden"); return; }
+
+      let visibleRows = 0;
+      const rows = card.querySelectorAll(".row");
+      rows.forEach((row) => {
+        const match = !query || (row.dataset.title || "").includes(query);
+        row.classList.toggle("hidden", !match);
+        if (match) visibleRows++;
+      });
+
+      // Hide a card entirely if a search query hides all of its rows.
+      const hideCard = query && rows.length > 0 && visibleRows === 0;
+      card.classList.toggle("hidden", hideCard);
+    });
+  }
+
+  load();
+</script>
+</body>
+</html>
