@@ -1,0 +1,40 @@
+{
+  "keywords": [
+    "software",
+    "engineer",
+    "developer",
+    "backend",
+    "back end",
+    "back-end",
+    "frontend",
+    "front end",
+    "front-end",
+    "full stack",
+    "fullstack",
+    "full-stack",
+    "sde",
+    "swe",
+    "programmer",
+    "mobile",
+    "ios",
+    "android",
+    "devops",
+    "platform",
+    "infrastructure",
+    "systems",
+    "embedded",
+    "cloud",
+    "sre",
+    "site reliability",
+    "api",
+    "qa engineer",
+    "test engineer"
+  ],
+  "companies": [
+    { "name": "Stripe", "ats": "greenhouse", "slug": "stripe" },
+    { "name": "Airbnb", "ats": "greenhouse", "slug": "airbnb" },
+    { "name": "Spotify", "ats": "lever", "slug": "spotify" },
+    { "name": "Linear", "ats": "ashby", "slug": "linear" },
+    { "name": "Red Hat", "ats": "workday", "slug": "redhat", "workdayId": "redhat", "site": "Jobs", "wdNum": 5 }
+  ]
+}
