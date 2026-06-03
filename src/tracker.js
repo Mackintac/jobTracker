@@ -90,10 +90,24 @@ export async function loadConfig(path) {
   return { companies, keywords: keywords.map((k) => String(k).toLowerCase()) };
 }
 
-/** True if any keyword appears in the job's title or department. */
-export function isSoftwareRole(job, keywords) {
-  const haystack = `${job.title || ""} ${job.department || ""}`.toLowerCase();
-  return keywords.some((kw) => haystack.includes(kw));
+/**
+ * Build a single case-insensitive regex that matches any keyword on word
+ * boundaries. Word boundaries avoid substring false positives such as "api"
+ * inside "therapist" or "systems" inside "ecosystems", while still allowing
+ * multi-word phrases like "full stack".
+ */
+export function compileKeywordMatcher(keywords) {
+  const escaped = keywords
+    .map((kw) => String(kw).trim())
+    .filter(Boolean)
+    .map((kw) => kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(`\\b(?:${escaped.join("|")})\\b`, "i");
+}
+
+/** True if any keyword appears (on a word boundary) in the title or department. */
+export function isSoftwareRole(job, matcher) {
+  const haystack = `${job.title || ""} ${job.department || ""}`;
+  return matcher.test(haystack);
 }
 
 /** Load the previous snapshot, or an empty object if none exists yet. */
@@ -114,10 +128,11 @@ export async function loadSnapshot(path) {
 export async function runTracker({ companiesPath, snapshotPath }) {
   const { companies, keywords } = await loadConfig(companiesPath);
   const snapshot = await loadSnapshot(snapshotPath);
+  const matcher = compileKeywordMatcher(keywords);
 
   // Fetch every company concurrently; never let one failure abort the run.
   const settled = await Promise.allSettled(
-    companies.map((c) => fetchCompany(c, keywords))
+    companies.map((c) => fetchCompany(c, matcher))
   );
 
   const results = [];
@@ -174,7 +189,7 @@ export async function runTracker({ companiesPath, snapshotPath }) {
   };
 }
 
-async function fetchCompany(company, keywords) {
+async function fetchCompany(company, matcher) {
   const { name, ats, slug } = company;
   if (!name) throw new Error(`Company entry missing "name".`);
   const fetcher = FETCHERS[String(ats).toLowerCase()];
@@ -186,5 +201,5 @@ async function fetchCompany(company, keywords) {
   if (!slug) throw new Error(`Company "${name}" missing "slug".`);
 
   const jobs = await fetcher(slug, company);
-  return jobs.filter((j) => isSoftwareRole(j, keywords));
+  return jobs.filter((j) => isSoftwareRole(j, matcher));
 }
